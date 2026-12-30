@@ -1,5 +1,6 @@
 import { useWeatherStore } from "@/store/weatherStore";
-import { useWeather } from "@/hooks/useWeather";
+import { useAirQuality, useWeather } from "@/hooks/useWeather";
+import { getConnectionMessage } from "@/lib/weather-formatters";
 import { CurrentWeather } from "./CurrentWeather";
 import { Forecast } from "./Forecast";
 import { AirPollution } from "./AirPollution";
@@ -16,14 +17,10 @@ export function WeatherDashboard() {
     requestCurrentLocation,
   } = useWeatherStore();
 
-  const {
-    data: weatherData,
-    isLoading: isLoadingWeather,
-    error: weatherError,
-    refetch,
-  } = useWeather(location?.lat ?? null, location?.lon ?? null, units);
+  const { data: weather, isLoading: isLoadingWeather, refetch } = useWeather(location, units);
+  const { data: airQuality, isLoading: isLoadingAirQuality } = useAirQuality(location);
 
-  if (isLoadingLocation || isLoadingWeather) {
+  if (isLoadingLocation || isLoadingWeather || isLoadingAirQuality) {
     return <LoadingSkeleton />;
   }
 
@@ -36,28 +33,25 @@ export function WeatherDashboard() {
     );
   }
 
-  if (weatherError) {
+  if (!weather) {
     return (
       <ErrorScreen
-        message={weatherError.message}
+        message={getConnectionMessage()}
         onRetry={() => void refetch()}
       />
     );
   }
 
-  if (!weatherData) {
-    return null;
-  }
-
   return (
     <div className="space-y-8 sm:space-y-12">
-      <CurrentWeather
-        data={weatherData.current}
-        units={units}
-        locationName={location.name}
-      />
-      <Forecast data={weatherData.forecast} units={units} />
-      <AirPollution data={weatherData.airPollution} />
+      {locationError && (
+        <p role="alert" className="text-sm text-[hsl(var(--destructive))]">
+          {locationError}
+        </p>
+      )}
+      <CurrentWeather current={weather.current} units={units} location={location} />
+      <Forecast weather={weather} units={units} />
+      <AirPollution data={airQuality} />
     </div>
   );
 }

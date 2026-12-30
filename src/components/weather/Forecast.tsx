@@ -1,60 +1,24 @@
-import { useMemo } from "react";
-import type { ForecastItemType } from "@/types/weather-types";
-import type { ForecastPropsType, DailySummaryType } from "@/types/component-types";
-import { getWeatherIconUrl, formatTime } from "@/lib/weather-formatters";
-import { getTempUnit, getSpeedUnit } from "@/lib/weather-constants";
+import type { ForecastPropsType } from "@/types/component-types";
+import { groupByDay } from "@/lib/forecast";
+import {
+  formatDate,
+  formatTime,
+  getSpeedUnit,
+  getTempUnit,
+} from "@/lib/weather-formatters";
+import { getWeatherCondition } from "@/lib/weather-codes";
 import { Droplets, Wind, Thermometer } from "lucide-react";
+import { WeatherIcon } from "./WeatherIcon";
 
-/** Groups forecast items by date string (YYYY-MM-DD). */
-function groupByDay(list: ForecastItemType[]): Record<string, ForecastItemType[]> {
-  const groups: Record<string, ForecastItemType[]> = {};
-  for (const item of list) {
-    const date = item.dt_txt.split(" ")[0];
-    (groups[date] ??= []).push(item);
-  }
-  return groups;
-}
-
-/** Computes a daily summary from a set of forecast items for the same day. */
-function getDailySummary(items: ForecastItemType[]): DailySummaryType {
-  const temps = items.map((item) => item.main.temp);
-  const minTemp = Math.min(...temps);
-  const maxTemp = Math.max(...temps);
-
-  const conditionCounts: Record<string, number> = {};
-  for (const item of items) {
-    const condition = item.weather[0].main;
-    conditionCounts[condition] = (conditionCounts[condition] ?? 0) + 1;
-  }
-
-  const mostCommonCondition = Object.entries(conditionCounts).sort(
-    (a, b) => b[1] - a[1],
-  )[0][0];
-
-  const dayItem = items.find(
-    (item) =>
-      item.weather[0].main === mostCommonCondition && item.sys.pod === "d",
-  );
-  const icon = dayItem?.weather[0].icon ?? items[0].weather[0].icon;
-
-  const avgPop = items.reduce((sum, item) => sum + item.pop, 0) / items.length;
-
-  return { minTemp, maxTemp, icon, condition: mostCommonCondition, pop: avgPop };
-}
-
-export function Forecast({ data, units }: ForecastPropsType) {
+export function Forecast({ weather, units }: ForecastPropsType) {
   const tempUnit = getTempUnit(units);
   const speedUnit = getSpeedUnit(units);
 
-  const groupedForecast = useMemo(() => groupByDay(data.list), [data.list]);
-  const days = Object.keys(groupedForecast);
-
-  const { allSummaries, globalMin, tempRange } = useMemo(() => {
-    const summaries = days.map((d) => getDailySummary(groupedForecast[d]));
-    const min = Math.min(...summaries.map((s) => s.minTemp));
-    const max = Math.max(...summaries.map((s) => s.maxTemp));
-    return { allSummaries: summaries, globalMin: min, tempRange: max - min };
-  }, [days, groupedForecast]);
+  const { steps, days } = weather;
+  const stepsByDay = groupByDay(steps);
+  const lowestTemp = Math.min(...days.map((day) => day.minTemp));
+  const highestTemp = Math.max(...days.map((day) => day.maxTemp));
+  const tempRange = highestTemp - lowestTemp || 1;
 
   return (
     <div className="space-y-10">
@@ -64,51 +28,44 @@ export function Forecast({ data, units }: ForecastPropsType) {
         </h2>
 
         <div className="space-y-1">
-          {days.map((date, index) => {
-            const summary = allSummaries[index];
-            const dateObj = new Date(date);
+          {days.map((day, index) => {
+            const { label } = getWeatherCondition(day.weatherCode, true);
             const isToday = index === 0;
 
-            const barStart = ((summary.minTemp - globalMin) / tempRange) * 100;
-            const barWidth =
-              ((summary.maxTemp - summary.minTemp) / tempRange) * 100;
+            const barStart = ((day.minTemp - lowestTemp) / tempRange) * 100;
+            const barWidth = ((day.maxTemp - day.minTemp) / tempRange) * 100;
 
             return (
               <div
-                key={date}
-                className="grid grid-cols-[1fr_auto_1fr] sm:grid-cols-[120px_80px_1fr_60px] items-center gap-3 py-3 border-b border-[hsl(var(--border))] last:border-0"
+                key={day.date}
+                className="grid grid-cols-[1fr_auto_1fr] sm:grid-cols-[120px_80px_1fr_160px] items-center gap-3 py-3 border-b border-[hsl(var(--border))] last:border-0"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
                   <span className="text-sm font-medium">
                     {isToday
                       ? "Today"
-                      : dateObj.toLocaleDateString("en-US", {
-                        weekday: "short",
-                      })}
+                      : formatDate(day.date, { weekday: "short" })}
                   </span>
                   <span className="text-xs text-[hsl(var(--muted-foreground))] sm:hidden">
-                    {dateObj.toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    })}
+                    {formatDate(day.date, { month: "short", day: "numeric" })}
                   </span>
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                  <img
-                    src={getWeatherIconUrl(summary.icon, "2x")}
-                    alt={summary.condition}
-                    className="h-8 w-8 sm:h-10 sm:w-10"
+                  <WeatherIcon
+                    code={day.weatherCode}
+                    isDay
+                    className="h-7 w-7 sm:h-8 sm:w-8"
                   />
                   <div className="flex items-center gap-1 text-[11px] text-[hsl(var(--muted-foreground))]">
                     <Droplets className="h-3 w-3" strokeWidth={1.5} />
-                    <span>{Math.round(summary.pop * 100)}%</span>
+                    <span>{day.rainChance}%</span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-3 justify-end sm:justify-start">
                   <span className="text-sm font-medium w-8 text-right">
-                    {Math.round(summary.minTemp)}°
+                    {Math.round(day.minTemp)}°
                   </span>
 
                   <div className="hidden sm:block w-20 lg:w-32 h-1.5 bg-[hsl(var(--muted))] relative">
@@ -122,12 +79,12 @@ export function Forecast({ data, units }: ForecastPropsType) {
                   </div>
 
                   <span className="text-sm font-medium w-8">
-                    {Math.round(summary.maxTemp)}°
+                    {Math.round(day.maxTemp)}°
                   </span>
                 </div>
 
                 <span className="hidden sm:block text-xs text-[hsl(var(--muted-foreground))] text-right truncate">
-                  {summary.condition}
+                  {label}
                 </span>
               </div>
             );
@@ -145,11 +102,11 @@ export function Forecast({ data, units }: ForecastPropsType) {
             className="flex gap-1"
             style={{ width: "max-content", minWidth: "100%" }}
           >
-            {data.list.slice(0, 12).map((item, index) => {
+            {steps.slice(0, 12).map((item, index) => {
               const isNow = index === 0;
               return (
                 <div
-                  key={item.dt}
+                  key={item.time}
                   className={`flex flex-col items-center py-4 px-3 sm:px-4 min-w-[60px] sm:min-w-[72px] ${isNow
                       ? "bg-[hsl(var(--muted))]"
                       : "hover:bg-[hsl(var(--muted))]/50"
@@ -160,26 +117,22 @@ export function Forecast({ data, units }: ForecastPropsType) {
                   >
                     {isNow
                       ? "Now"
-                      : formatTime(item.dt, 0, {
+                      : formatTime(item.time, {
                         hour: "numeric",
                         minute: undefined,
                       })}
                   </span>
 
-                  <img
-                    src={getWeatherIconUrl(item.weather[0].icon, "2x")}
-                    alt={item.weather[0].description}
-                    className="h-8 w-8 my-2"
-                  />
+                  <WeatherIcon code={item.weatherCode} isDay={item.isDay} className="h-6 w-6 my-3" />
 
                   <span className="text-sm font-medium">
-                    {Math.round(item.main.temp)}°
+                    {Math.round(item.temp)}°
                   </span>
 
-                  {item.pop > 0 && (
+                  {item.rainChance > 0 && (
                     <div className="flex items-center gap-0.5 mt-1.5 text-[10px] text-[hsl(var(--muted-foreground))]">
                       <Droplets className="h-2.5 w-2.5" strokeWidth={1.5} />
-                      <span>{Math.round(item.pop * 100)}%</span>
+                      <span>{item.rainChance}%</span>
                     </div>
                   )}
                 </div>
@@ -195,85 +148,76 @@ export function Forecast({ data, units }: ForecastPropsType) {
         </h2>
 
         <div className="space-y-6">
-          {days.slice(0, 3).map((date) => {
-            const items = groupedForecast[date];
-            const dateObj = new Date(date);
+          {days.slice(0, 3).map(({ date }) => (
+            <div key={date} className="space-y-3">
+              <h3 className="text-sm font-medium pb-2 border-b border-[hsl(var(--border))]">
+                {formatDate(date, {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </h3>
 
-            return (
-              <div key={date} className="space-y-3">
-                <h3 className="text-sm font-medium pb-2 border-b border-[hsl(var(--border))]">
-                  {dateObj.toLocaleDateString("en-US", {
-                    weekday: "long",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </h3>
+              <div className="space-y-2 sm:space-y-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
+                {stepsByDay[date].map((item) => (
+                  <div
+                    key={item.time}
+                    className="flex items-center justify-between sm:flex-col sm:items-start p-3 sm:p-4 border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))]/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 sm:w-full sm:justify-between sm:mb-3">
+                      <span className="text-sm font-medium min-w-[56px]">
+                        {formatTime(item.time)}
+                      </span>
+                      <WeatherIcon code={item.weatherCode} isDay={item.isDay} className="h-6 w-6" />
+                    </div>
 
-                <div className="space-y-2 sm:space-y-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
-                  {items.map((item) => (
-                    <div
-                      key={item.dt}
-                      className="flex items-center justify-between sm:flex-col sm:items-start p-3 sm:p-4 border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))]/30 transition-colors"
-                    >
-                      <div className="flex items-center gap-3 sm:w-full sm:justify-between sm:mb-3">
-                        <span className="text-sm font-medium min-w-[56px]">
-                          {formatTime(item.dt, 0)}
+                    <div className="flex items-baseline gap-1 sm:mb-2">
+                      <span className="text-2xl sm:text-3xl font-light">
+                        {Math.round(item.temp)}
+                      </span>
+                      <span className="text-sm text-[hsl(var(--muted-foreground))]">
+                        {tempUnit}
+                      </span>
+                    </div>
+
+                    <div className="hidden sm:block space-y-1.5 w-full">
+                      <p className="text-xs text-[hsl(var(--muted-foreground))] capitalize truncate">
+                        {getWeatherCondition(item.weatherCode, item.isDay).label}
+                      </p>
+                      <div className="flex items-center gap-3 text-[11px] text-[hsl(var(--muted-foreground))]">
+                        <span className="flex items-center gap-1">
+                          <Thermometer
+                            className="h-3 w-3"
+                            strokeWidth={1.5}
+                          />
+                          {Math.round(item.feelsLike)}°
                         </span>
-                        <img
-                          src={getWeatherIconUrl(item.weather[0].icon, "2x")}
-                          alt={item.weather[0].description}
-                          className="h-8 w-8"
-                        />
-                      </div>
-
-                      <div className="flex items-baseline gap-1 sm:mb-2">
-                        <span className="text-2xl sm:text-3xl font-light">
-                          {Math.round(item.main.temp)}
-                        </span>
-                        <span className="text-sm text-[hsl(var(--muted-foreground))]">
-                          {tempUnit}
-                        </span>
-                      </div>
-
-                      <div className="hidden sm:block space-y-1.5 w-full">
-                        <p className="text-xs text-[hsl(var(--muted-foreground))] capitalize truncate">
-                          {item.weather[0].description}
-                        </p>
-                        <div className="flex items-center gap-3 text-[11px] text-[hsl(var(--muted-foreground))]">
-                          <span className="flex items-center gap-1">
-                            <Thermometer
-                              className="h-3 w-3"
-                              strokeWidth={1.5}
-                            />
-                            {Math.round(item.main.feels_like)}°
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Droplets className="h-3 w-3" strokeWidth={1.5} />
-                            {item.main.humidity}%
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Wind className="h-3 w-3" strokeWidth={1.5} />
-                            {Math.round(item.wind.speed)} {speedUnit}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex sm:hidden items-center gap-3 text-[11px] text-[hsl(var(--muted-foreground))]">
                         <span className="flex items-center gap-1">
                           <Droplets className="h-3 w-3" strokeWidth={1.5} />
-                          {Math.round(item.pop * 100)}%
+                          {item.humidity}%
                         </span>
                         <span className="flex items-center gap-1">
                           <Wind className="h-3 w-3" strokeWidth={1.5} />
-                          {Math.round(item.wind.speed)}
+                          {Math.round(item.windSpeed)} {speedUnit}
                         </span>
                       </div>
                     </div>
-                  ))}
-                </div>
+
+                    <div className="flex sm:hidden items-center gap-3 text-[11px] text-[hsl(var(--muted-foreground))]">
+                      <span className="flex items-center gap-1">
+                        <Droplets className="h-3 w-3" strokeWidth={1.5} />
+                        {item.rainChance}%
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Wind className="h-3 w-3" strokeWidth={1.5} />
+                        {Math.round(item.windSpeed)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </section>
     </div>

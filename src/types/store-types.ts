@@ -13,11 +13,7 @@ export interface WeatherStateType {
     units: UnitsType;
     theme: ThemeType;
     setLocation: (lat: number, lon: number, name: string) => void;
-    clearLocation: () => void;
-    setIsLoadingLocation: (isLoading: boolean) => void;
-    setLocationError: (error: string | null) => void;
     setUnits: (units: UnitsType) => void;
-    setTheme: (theme: ThemeType) => void;
     toggleTheme: () => void;
     requestCurrentLocation: () => void;
 }

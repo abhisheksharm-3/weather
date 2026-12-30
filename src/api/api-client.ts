@@ -1,41 +1,28 @@
-const BASE_URL = "https://api.openweathermap.org";
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
- * Returns the OpenWeather API key from environment variables.
- * @throws {Error} If the API key is not configured.
- */
-function getApiKey(): string {
-    const apiKey = import.meta.env.VITE_OPENWEATHER_API_KEY;
-    if (!apiKey) {
-        throw new Error(
-            "OpenWeather API key is not set. Please set VITE_OPENWEATHER_API_KEY in your .env file.",
-        );
-    }
-    return apiKey;
-}
-
-/**
- * Performs a GET request to the OpenWeather API with automatic API key injection.
- * @param path - API endpoint path (e.g. `/data/2.5/weather`).
- * @param params - Query parameters to include in the request.
- * @returns Parsed JSON response body.
- * @throws {Error} On non-OK HTTP responses or network failures.
+ * Performs a GET request to an Open-Meteo endpoint.
+ * @param endpoint - Full endpoint URL without a query string.
+ * @param params - Query parameters. Arrays are sent as comma-separated lists.
+ * @param signal - Aborts the request when the caller no longer needs the answer.
+ * @throws {Error} On non-OK responses, network failures, and after 10 seconds without an answer.
  */
 export async function apiGet<T>(
-    path: string,
-    params: Record<string, string | number> = {},
+    endpoint: string,
+    params: Record<string, string | number | readonly string[]>,
+    signal: AbortSignal,
 ): Promise<T> {
-    const url = new URL(path, BASE_URL);
-    url.searchParams.set("appid", getApiKey());
-
+    const url = new URL(endpoint);
     for (const [key, value] of Object.entries(params)) {
         url.searchParams.set(key, String(value));
     }
 
-    const response = await fetch(url.toString());
+    const response = await fetch(url, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+    });
 
     if (!response.ok) {
-        throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+        throw new Error(`Open-Meteo answered ${response.status} ${response.statusText}`);
     }
 
     return response.json() as Promise<T>;
