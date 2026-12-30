@@ -32,7 +32,7 @@ export function WelcomeScreen({
       </Button>
 
       {locationError && (
-        <p className="text-sm text-[hsl(var(--destructive))] max-w-xs">
+        <p role="alert" className="text-sm text-[hsl(var(--destructive))] max-w-xs">
           {locationError}
         </p>
       )}

@@ -1,107 +1,61 @@
-# Weather App
+# Weather
 
-A minimal, aesthetic weather application built with React, Vite, and Tailwind CSS v4. Features real-time weather data, 5-day forecasts, and air quality information powered by the OpenWeather API.
+Current conditions, a five-day forecast and air quality for any city, shown in that city's own local time.
 
-## Features
+[Open the live site](https://weather-woad-delta-60.vercel.app)
 
-- **Current Weather**: Temperature, feels like, humidity, wind, pressure, visibility, sunrise/sunset
-- **5-Day Forecast**: Daily overview with high/low temperatures and precipitation probability
-- **Hourly Forecast**: 3-hour interval forecasts for the next 48 hours
-- **Air Quality Index**: Real-time air pollution data with health recommendations
-- **Location Search**: Search for any city worldwide with autocomplete suggestions
-- **Geolocation**: Automatically detect and display weather for your current location
-- **Unit Toggle**: Switch between Celsius (metric) and Fahrenheit (imperial)
-- **Dark/Light Mode**: Theme toggle with system preference detection
-- **Responsive Design**: Works on desktop, tablet, and mobile devices
-- **Data Caching**: React Query for efficient API caching and state management
+![Pune in the dark theme: temperature, wind, pressure, visibility, sunrise and sunset](docs/screenshot.png)
 
-## Tech Stack
+## The interesting part
 
-- **Framework**: React 19 + TypeScript
-- **Build Tool**: Vite 7
-- **Styling**: Tailwind CSS v4
-- **UI Components**: shadcn/ui (customized with no rounded corners)
-- **State Management**: React Query (TanStack Query)
-- **HTTP Client**: Axios
-- **Icons**: Lucide React
+This is my third weather app. The other two are from 2023, and both are still up as I left them:
 
-## Getting Started
+| | Built | Made with | Weather from |
+|---|---|---|---|
+| [weather-website](https://github.com/abhisheksharm-3/weather-website) | April 2023 | One HTML file and one script | WeatherAPI |
+| [new_weather_website](https://github.com/abhisheksharm-3/new_weather_website) | June and July 2023 | JavaScript modules, no framework | OpenWeather |
+| This one | February 2026 | React 19, TypeScript, Tailwind 4 | OpenWeather, then Open-Meteo |
 
-### Prerequisites
+The newest one wasn't better at everything. The first app already waited 300 ms for typing to stop before it searched. The second already showed hours on the city's own clock. The third did neither until its last update. All three shipped an API key to the browser. Only this one has stopped.
 
-- Node.js 18+ 
-- npm or yarn
-- OpenWeather API key (free tier available)
+The code worth reading is [`src/lib/forecast.ts`](src/lib/forecast.ts). Open-Meteo sends each city's local time with no offset, and that file keeps it that way, so a day in Honolulu starts at midnight in Honolulu wherever you're reading from. [`src/lib/weather.test.ts`](src/lib/weather.test.ts) checks this as a viewer in India.
 
-### Installation
+## What to know
 
-1. Clone the repository and navigate to the project:
-   ```bash
-   cd Weather
-   ```
+- Theme and units are remembered. The city isn't, so each visit asks for your location or a search.
+- The hourly strip has 12 steps of three hours, which is 36 hours.
+- Air quality is the US AQI, from 0 to 500. It's a model estimate, not a reading from a nearby station.
+- A day's icon is its most severe weather, so one overcast hour can label a sunny day.
+- Pressure stays in hPa in both unit systems.
+- There's no server and no key. If Open-Meteo is down, the app says so and has nothing else to show.
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+## Run it
 
-3. Create a `.env` file in the project root:
-   ```bash
-   cp .env.example .env
-   ```
-
-4. Add your OpenWeather API key to the `.env` file:
-   ```
-   VITE_OPENWEATHER_API_KEY=your_api_key_here
-   ```
-
-   Get a free API key from [OpenWeatherMap](https://openweathermap.org/api)
-
-5. Start the development server:
-   ```bash
-   npm run dev
-   ```
-
-6. Open [http://localhost:5173](http://localhost:5173) in your browser
-
-### Building for Production
+Needs Node 22.18 or newer.
 
 ```bash
+npm install
+npm run dev
+npm test
 npm run build
 ```
 
-The built files will be in the `dist` directory.
+## Data
 
-## API Endpoints Used
+- [Weather data by Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Values are rounded, and some are converted to other units. The free service is for non-commercial use only.
+- Air quality from the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) (CAMS), through Open-Meteo.
+- City search uses [GeoNames](https://www.geonames.org/), through Open-Meteo.
 
-This app uses the following OpenWeather APIs:
+## History
 
-- **Current Weather Data**: `/data/2.5/weather`
-- **5 Day / 3 Hour Forecast**: `/data/2.5/forecast`
-- **Air Pollution**: `/data/2.5/air_pollution`
-- **Geocoding**: `/geo/1.0/direct`
+| Date | What changed |
+|---|---|
+| 12 Feb 2026 | Built in three commits, on OpenWeather |
+| 31 Dec 2026 | Moved to Open-Meteo, removed the API key, fixed city time zones and the theme on load |
 
-## Project Structure
+## Parked
 
-```
-src/
-├── api/            # API service functions
-├── components/     # React components
-│   └── ui/         # shadcn/ui base components
-├── hooks/          # Custom React hooks
-├── lib/            # Utility functions
-├── types/          # TypeScript type definitions
-├── App.tsx         # Main application component
-├── main.tsx        # Application entry point
-└── index.css       # Global styles and Tailwind config
-```
-
-## Design Philosophy
-
-- **Minimal**: Clean interface with essential information
-- **Sharp**: No rounded corners for a modern, brutalist aesthetic
-- **Functional**: All data from the API is displayed and accessible
-- **Accessible**: Semantic HTML and proper contrast ratios
+I built this on 12 February 2026. The last update took out the API key and the need for a server, and fixed the clock so every city shows its own time. The design and features are the ones from February. It's finished.
 
 ## License
 

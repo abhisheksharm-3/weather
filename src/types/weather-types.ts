@@ -2,149 +2,126 @@ export type UnitsType = "metric" | "imperial";
 
 export type ThemeType = "light" | "dark";
 
-export type IconSizeType = "1x" | "2x" | "4x";
-
-export type AqiInfoType = { label: string; color: string };
-
-export interface WeatherConditionType {
-    id: number;
-    main: string;
-    description: string;
-    icon: string;
-}
-
-export interface MainWeatherDataType {
-    temp: number;
-    feels_like: number;
-    temp_min: number;
-    temp_max: number;
-    pressure: number;
-    humidity: number;
-    sea_level?: number;
-    grnd_level?: number;
-}
-
-export interface WindType {
-    speed: number;
-    deg: number;
-    gust?: number;
-}
-
-export interface CloudsType {
-    all: number;
-}
-
-export interface RainType {
-    "1h"?: number;
-    "3h"?: number;
-}
-
-export interface SnowType {
-    "1h"?: number;
-    "3h"?: number;
-}
-
-export interface SysType {
-    type?: number;
-    id?: number;
-    country: string;
-    sunrise: number;
-    sunset: number;
-}
-
-export interface CoordType {
-    lon: number;
-    lat: number;
-}
-
-export interface CurrentWeatherResponseType {
-    coord: CoordType;
-    weather: WeatherConditionType[];
-    base: string;
-    main: MainWeatherDataType;
-    visibility: number;
-    wind: WindType;
-    clouds: CloudsType;
-    rain?: RainType;
-    snow?: SnowType;
-    dt: number;
-    sys: SysType;
-    timezone: number;
-    id: number;
-    name: string;
-    cod: number;
-}
-
-export interface ForecastItemType {
-    dt: number;
-    main: MainWeatherDataType;
-    weather: WeatherConditionType[];
-    clouds: CloudsType;
-    wind: WindType;
-    visibility: number;
-    pop: number;
-    rain?: RainType;
-    snow?: SnowType;
-    sys: {
-        pod: string;
-    };
-    dt_txt: string;
-}
-
-export interface CityType {
-    id: number;
-    name: string;
-    coord: CoordType;
-    country: string;
-    population: number;
-    timezone: number;
-    sunrise: number;
-    sunset: number;
-}
-
+/**
+ * Open-Meteo forecast response, limited to the fields the app requests.
+ * Times are the place's own clock time with no offset, such as `2026-12-31T07:30`.
+ */
 export interface ForecastResponseType {
-    cod: string;
-    message: number;
-    cnt: number;
-    list: ForecastItemType[];
-    city: CityType;
-}
-
-export interface AirQualityComponentsType {
-    co: number;
-    no: number;
-    no2: number;
-    o3: number;
-    so2: number;
-    pm2_5: number;
-    pm10: number;
-    nh3: number;
-}
-
-export interface AirPollutionItemType {
-    main: {
-        aqi: number;
+    current: {
+        time: string;
+        temperature_2m: number;
+        apparent_temperature: number;
+        relative_humidity_2m: number;
+        weather_code: number;
+        is_day: number;
+        cloud_cover: number;
+        pressure_msl: number;
+        surface_pressure: number;
+        visibility: number | null;
+        wind_speed_10m: number;
+        wind_direction_10m: number;
+        wind_gusts_10m: number;
     };
-    components: AirQualityComponentsType;
-    dt: number;
+    hourly: {
+        time: string[];
+        temperature_2m: number[];
+        apparent_temperature: number[];
+        relative_humidity_2m: number[];
+        precipitation_probability: (number | null)[];
+        rain: number[];
+        showers: number[];
+        snowfall: number[];
+        weather_code: number[];
+        wind_speed_10m: number[];
+        is_day: number[];
+    };
+    daily: {
+        time: string[];
+        weather_code: number[];
+        temperature_2m_max: number[];
+        temperature_2m_min: number[];
+        precipitation_probability_max: (number | null)[];
+        sunrise: string[];
+        sunset: string[];
+    };
 }
 
-export interface AirPollutionResponseType {
-    coord: CoordType;
-    list: AirPollutionItemType[];
+export interface CurrentConditionsType {
+    time: string;
+    temp: number;
+    feelsLike: number;
+    tempMax: number;
+    tempMin: number;
+    humidity: number;
+    weatherCode: number;
+    isDay: boolean;
+    cloudCover: number;
+    seaLevelPressure: number;
+    groundPressure: number;
+    visibilityMeters: number | null;
+    windSpeed: number;
+    windDirection: number;
+    windGust: number;
+    rainMm: number;
+    snowCm: number;
+    sunrise: string | null;
+    sunset: string | null;
+}
+
+/** One three-hour step. `rainChance` is the highest hourly chance, in percent, within the step. */
+export interface ForecastStepType {
+    time: string;
+    temp: number;
+    feelsLike: number;
+    humidity: number;
+    rainChance: number;
+    weatherCode: number;
+    windSpeed: number;
+    isDay: boolean;
+}
+
+export interface ForecastDayType {
+    date: string;
+    minTemp: number;
+    maxTemp: number;
+    rainChance: number;
+    weatherCode: number;
+}
+
+export interface WeatherType {
+    current: CurrentConditionsType;
+    steps: ForecastStepType[];
+    days: ForecastDayType[];
+}
+
+export type PollutantKeyType =
+    | "pm2_5"
+    | "pm10"
+    | "nitrogen_dioxide"
+    | "ozone"
+    | "sulphur_dioxide"
+    | "carbon_monoxide";
+
+/** Pollutant levels in μg/m³ with the US AQI sub-index for each. Null where the model has no data. */
+export type AirQualityType = Record<
+    "us_aqi" | PollutantKeyType | `us_aqi_${PollutantKeyType}`,
+    number | null
+>;
+
+export interface AirQualityResponseType {
+    current: AirQualityType;
+}
+
+/** `results` is absent when nothing matches. */
+export interface GeocodingResponseType {
+    results?: GeocodingResultType[];
 }
 
 export interface GeocodingResultType {
+    id: number;
     name: string;
-    local_names?: Record<string, string>;
-    lat: number;
-    lon: number;
-    country: string;
-    state?: string;
-}
-
-export interface WeatherDataType {
-    current: CurrentWeatherResponseType;
-    forecast: ForecastResponseType;
-    airPollution: AirPollutionResponseType;
+    latitude: number;
+    longitude: number;
+    country_code?: string;
+    admin1?: string;
 }

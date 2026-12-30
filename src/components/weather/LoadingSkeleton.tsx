@@ -48,7 +48,7 @@ export function LoadingSkeleton() {
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="grid grid-cols-[1fr_auto_1fr] sm:grid-cols-[120px_80px_1fr_60px] items-center gap-3 py-3 border-b border-[hsl(var(--border))] last:border-0"
+              className="grid grid-cols-[1fr_auto_1fr] sm:grid-cols-[120px_80px_1fr_160px] items-center gap-3 py-3 border-b border-[hsl(var(--border))] last:border-0"
             >
               <Skeleton className="h-5 w-16" />
               <Skeleton className="h-8 w-8" />

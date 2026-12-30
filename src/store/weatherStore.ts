@@ -3,16 +3,20 @@ import { persist } from "zustand/middleware";
 import type { ThemeType } from "@/types/weather-types";
 import type { WeatherStateType } from "@/types/store-types";
 
-function getInitialTheme(): ThemeType {
-  const stored = localStorage.getItem("theme") as ThemeType | null;
-  if (stored) return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+const LOCATION_TIMEOUT_MS = 8000;
+const LOCATION_UNANSWERED = "Your browser didn't share a location. Search for a city instead.";
+const LOCATION_DENIED =
+  "Location access is blocked. Allow it in your browser settings, or search for a city.";
+
+let locationTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Reads the theme that the inline script in index.html applied before the first paint. */
+function getAppliedTheme(): ThemeType {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
 function applyTheme(theme: ThemeType): void {
-  const root = document.documentElement;
-  root.classList.remove("light", "dark");
-  root.classList.add(theme);
+  document.documentElement.classList.toggle("dark", theme === "dark");
   localStorage.setItem("theme", theme);
 }
 
@@ -23,31 +27,15 @@ export const useWeatherStore = create<WeatherStateType>()(
       isLoadingLocation: false,
       locationError: null,
       units: "metric",
-      theme: getInitialTheme(),
+      theme: getAppliedTheme(),
 
       setLocation: (lat, lon, name) => {
-        set({ location: { lat, lon, name }, locationError: null });
-      },
-
-      clearLocation: () => {
-        set({ location: null });
-      },
-
-      setIsLoadingLocation: (isLoading) => {
-        set({ isLoadingLocation: isLoading });
-      },
-
-      setLocationError: (error) => {
-        set({ locationError: error });
+        clearTimeout(locationTimer);
+        set({ location: { lat, lon, name }, locationError: null, isLoadingLocation: false });
       },
 
       setUnits: (units) => {
         set({ units });
-      },
-
-      setTheme: (theme) => {
-        applyTheme(theme);
-        set({ theme });
       },
 
       toggleTheme: () => {
@@ -56,39 +44,39 @@ export const useWeatherStore = create<WeatherStateType>()(
         set({ theme: next });
       },
 
+      /**
+       * Asks the browser for a location. A permission prompt nobody answers never calls back, so a
+       * timer ends the wait. An answer that arrives after the user has picked a city is ignored.
+       */
       requestCurrentLocation: () => {
-        const { setLocation, setIsLoadingLocation, setLocationError } = get();
+        const previousLocation = get().location;
+        const hasUserMovedOn = () => get().location !== previousLocation;
+        const fail = (locationError: string) => {
+          if (hasUserMovedOn()) return;
+          clearTimeout(locationTimer);
+          set({ isLoadingLocation: false, locationError });
+        };
 
         if (!navigator.geolocation) {
-          setLocationError("Geolocation is not supported by your browser");
+          fail(LOCATION_UNANSWERED);
           return;
         }
 
-        setIsLoadingLocation(true);
-        setLocationError(null);
+        clearTimeout(locationTimer);
+        set({ isLoadingLocation: true, locationError: null });
+        locationTimer = setTimeout(() => fail(LOCATION_UNANSWERED), LOCATION_TIMEOUT_MS);
 
         navigator.geolocation.getCurrentPosition(
-          (position) => {
-            setLocation(
-              position.coords.latitude,
-              position.coords.longitude,
-              "Current Location",
-            );
-            setIsLoadingLocation(false);
+          ({ coords }) => {
+            if (hasUserMovedOn()) return;
+            get().setLocation(coords.latitude, coords.longitude, "Current Location");
           },
-          (err) => {
-            setIsLoadingLocation(false);
-            if (err.code === err.PERMISSION_DENIED) {
-              setLocationError("Location access denied. Enable it in browser settings.");
-            } else if (err.code === err.POSITION_UNAVAILABLE) {
-              setLocationError("Location unavailable. Search for a city instead.");
-            } else {
-              setLocationError("Unable to get location. Search for a city.");
-            }
+          (error) => {
+            fail(error.code === error.PERMISSION_DENIED ? LOCATION_DENIED : LOCATION_UNANSWERED);
           },
           {
             enableHighAccuracy: true,
-            timeout: 10000,
+            timeout: LOCATION_TIMEOUT_MS,
             maximumAge: 0,
           },
         );

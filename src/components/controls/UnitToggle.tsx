@@ -7,6 +7,7 @@ export function UnitToggle({ units, onToggle }: UnitTogglePropsType) {
             <Button
                 variant={units === "metric" ? "default" : "ghost"}
                 size="sm"
+                aria-pressed={units === "metric"}
                 onClick={() => onToggle("metric")}
                 className="px-3"
             >
@@ -15,6 +16,7 @@ export function UnitToggle({ units, onToggle }: UnitTogglePropsType) {
             <Button
                 variant={units === "imperial" ? "default" : "ghost"}
                 size="sm"
+                aria-pressed={units === "imperial"}
                 onClick={() => onToggle("imperial")}
                 className="px-3"
             >

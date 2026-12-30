@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import type { LocationType } from "./store-types";
 import type {
+    AirQualityType,
+    CurrentConditionsType,
+    PollutantKeyType,
     UnitsType,
-    CurrentWeatherResponseType,
-    ForecastResponseType,
-    AirPollutionResponseType,
-    AirQualityComponentsType,
+    WeatherType,
 } from "./weather-types";
 
 export interface LayoutPropsType {
@@ -23,40 +24,30 @@ export interface UnitTogglePropsType {
 }
 
 export interface CurrentWeatherPropsType {
-    data: CurrentWeatherResponseType;
+    current: CurrentConditionsType;
     units: UnitsType;
-    locationName?: string;
+    location: LocationType;
 }
 
 export interface ForecastPropsType {
-    data: ForecastResponseType;
+    weather: WeatherType;
     units: UnitsType;
 }
 
-export interface DailySummaryType {
-    minTemp: number;
-    maxTemp: number;
-    icon: string;
-    condition: string;
-    pop: number;
+export interface WeatherIconPropsType {
+    code: number;
+    isDay: boolean;
+    className: string;
 }
 
 export interface AirPollutionPropsType {
-    data: AirPollutionResponseType;
+    data: AirQualityType | undefined;
 }
 
 export interface PollutantInfoType {
     name: string;
-    key: keyof AirQualityComponentsType;
-    unit: string;
+    key: PollutantKeyType;
     description: string;
-    thresholds: { good: number; moderate: number; unhealthy: number };
-}
-
-export interface PollutantLevelType {
-    level: string;
-    color: string;
-    barColor: string;
 }
 
 export interface DetailItemPropsType {
