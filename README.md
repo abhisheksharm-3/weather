@@ -8,7 +8,7 @@ Current conditions, a five-day forecast and air quality for any city, shown in t
 
 ## The interesting part
 
-This is my third weather app. The other two are from 2023, and both are still up as I left them:
+This is my third weather app. I built it as a live coding assignment for a job. The first two, from 2023, are plain JavaScript. This one uses React and TypeScript, built with Vite. Both older apps are still up as I left them:
 
 | | Built | Made with | Weather from |
 |---|---|---|---|
